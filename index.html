@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>한 푼만 줍쇼</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src https://cdn.jsdelivr.net; connect-src 'self' https://api.open-meteo.com https://cdn.jsdelivr.net; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="가만히 있어도 돈이 쌓이는 조선시대 고양이 게임. 가입도 광고도 없어요.">
+<meta name="theme-color" content="#8ecbcd">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="48x48" href="icons/icon-48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="한 푼만 줍쇼">
+<link rel="canonical" href="https://jupsyo.github.io/hanpunjupsyo/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="한 푼만 줍쇼">
+<meta property="og:description" content="가만히 있어도 돈이 쌓이는 조선시대 고양이 게임. 가입도 광고도 없어요.">
+<meta property="og:url" content="https://jupsyo.github.io/hanpunjupsyo/">
+<meta property="og:image" content="https://jupsyo.github.io/hanpunjupsyo/icons/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" as="font" type="font/woff2" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/Galmuri11.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/Galmuri11-Bold.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/Galmuri9.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/Galmuri14.woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<main id="app">
+  <section id="scene" aria-label="한푼이가 있는 동네">
+    <div id="back" aria-hidden="true"></div>
+    <div id="glow" aria-hidden="true"><i></i></div>
+    <canvas id="fall" aria-hidden="true"></canvas>
+    <div id="props" class="st" aria-hidden="true"></div>
+    <button id="hit" type="button" aria-label="한푼이 누르기"></button>
+    <header>
+      <div id="where"><button id="chip" type="button"></button><div id="buffs"><small id="plus" hidden></small><span id="suits"></span></div><div id="hearts" role="img" hidden></div><h1 id="place"></h1><button id="help" type="button" aria-label="게임 방법"><i>?</i></button><button id="gear" type="button" aria-label="설정"><svg viewBox="0 0 11 11" width="22" height="22" fill="currentColor" shape-rendering="crispEdges"><path d="M0 2h6V1h3v1h2v1H9v1H6V3H0zM0 8h2V7h3v1h6v1H5v1H2V9H0z"/></svg></button></div>
+      <p id="money"><b id="have"></b><b id="unit"></b><span>푼</span></p>
+      <p id="speed"></p>
+    </header>
+    <div id="show" class="st" aria-hidden="true">
+      <div id="pet"><div id="seat"></div><div id="umb"></div><div id="cat"></div><div id="lap"></div></div>
+      <div id="can"></div>
+    </div>
+    <div id="toys" class="st" aria-hidden="true"></div>
+    <b id="yell" aria-hidden="true">피버타임!</b>
+    <p id="say" role="status"></p>
+    <div id="heat" aria-hidden="true"><i></i><b>신남</b></div>
+    <div id="bubs"></div>
+    <button id="ring" type="button" hidden><span class="pic"></span><span><b>수상한 서찰이 왔어요</b><small>읽으면 돈을 벌어요</small></span><em>읽기</em></button>
+    <button id="car" type="button" hidden aria-label="지나가는 양반 가마에 구걸하기"></button>
+    <div id="fx" aria-hidden="true"></div>
+  </section>
+
+  <section id="shop" aria-label="능력">
+    <button id="move" type="button"><i></i><span></span></button>
+    <div id="tabs"><button type="button" data-t="gen">능력</button><button type="button" data-t="skill" hidden>스킬</button><button type="button" data-t="wear" hidden>옷장</button><button id="many" type="button">1개씩 사기</button></div>
+    <div id="get" hidden><img src="icons/icon-192.png" alt=""><span><b>앱으로 받기</b><p></p></span><button id="getgo" type="button">받기</button><button id="getno" type="button" aria-label="이 안내 닫기">×</button></div>
+    <div id="list"></div>
+  </section>
+</main>
+
+<dialog id="box"><h2></h2><p></p><b id="rumor" hidden></b><section id="sound" hidden><label>음악<input id="music" type="range" min="0" max="100"></label><label>효과음<input id="effect" type="range" min="0" max="100"></label></section><div><button type="button" value="no"></button><button type="button" value="yes"></button></div><section id="more"><button id="getin" type="button" hidden>앱으로 받기</button><small id="ver">v0.1</small></section></dialog>
+
+<dialog id="how"><h2></h2><p></p><div><button id="howok" type="button" value="yes">알겠어요</button></div></dialog>
+
+<dialog id="town"><h2>어느 고을에 살아요?</h2><p>시간과 날씨로 배경이 바뀌어요.</p>
+<div id="towns"></div><p id="hint" role="status"></p>
+<h3>날씨</h3><div id="airs"></div>
+<small>날씨 자료: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></small>
+<div><button id="shut" type="button" value="yes">닫기</button></div></dialog>
+
+<script src="pics.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>

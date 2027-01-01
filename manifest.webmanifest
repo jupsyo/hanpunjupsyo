@@ -1,0 +1,66 @@
+{
+  "name": "한 푼만 줍쇼",
+  "short_name": "한 푼만 줍쇼",
+  "description": "가만히 있어도 돈이 쌓이는 조선시대 고양이 게임. 가입도 광고도 없어요.",
+  "lang": "ko",
+  "dir": "ltr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#8ecbcd",
+  "theme_color": "#8ecbcd",
+  "categories": [
+    "games"
+  ],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-mask-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "icons/shot-1.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "가만히 있어도 돈이 쌓여요"
+    },
+    {
+      "src": "icons/shot-2.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "비가 오면 비가 와요"
+    },
+    {
+      "src": "icons/shot-3.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "밤도 눈도 와요"
+    },
+    {
+      "src": "icons/shot-wide.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "PC에서도 돼요"
+    }
+  ]
+}
