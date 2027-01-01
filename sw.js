@@ -1,6 +1,6 @@
 // 화면 파일을 한 벌로 담아 두고 그것부터 쓴다. 그래서 바로 열리고 인터넷이 없어도 된다.
 // 새 버전은 뒤에서 한 벌을 다 받은 다음에 바뀐다. 글꼴은 커서 따로 담고 버전이 올라도 다시 받지 않는다
-const V = '1', CACHE = 'jupsyo-' + V, FONT = 'jupsyo-font-1', FILES = ["./", "./style.css?v=1", "./pics.js?v=1", "./app.js?v=1", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-mask-512.png", "./icons/icon-180.png", "./icons/icon-48.png"], FONTS = ["https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/Galmuri11.woff2", "https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/Galmuri11-Bold.woff2", "https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/Galmuri9.woff2", "https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/Galmuri14.woff2"];
+const V = '2', CACHE = 'jupsyo-' + V, FONT = 'jupsyo-font-1', FILES = ["./", "./style.css?v=2", "./pics.js?v=2", "./app.js?v=2", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-mask-512.png", "./icons/icon-180.png", "./icons/icon-48.png"], FONTS = ["https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/Galmuri11.woff2", "https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/Galmuri11-Bold.woff2", "https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/Galmuri9.woff2", "https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/Galmuri14.woff2"];
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(CACHE);
   await c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })));

@@ -40,22 +40,37 @@ const B = {
   floor: a => a[1] < 15 ? B.of(Math.floor(B.num(a) + 1e-6)) : a
 };
 
-// 1 → A, 26 → Z, 27 → Aa, 28 → Ab … 702 → Zz, 703 → Aaa
+// ── 돈 세는 말 ── 100푼이 1냥. 만 냥부터는 네 자리마다 이름이 바뀐다
+const BIG = ['', '만', '억', '조', '경', '해', '자', '양', '구', '간', '정', '재', '극', '항하사', '아승기', '나유타', '불가사의', '무량대수'];
+// 숫자를 한글로: 2 → 이, 21 → 이십일, 3000 → 삼천
+function hangul(n) {
+  if (n >= 1e4) return hangul(Math.floor(n / 1e4)) + '만' + (n % 1e4 ? hangul(n % 1e4) : '');
+  return [[1000, '천'], [100, '백'], [10, '십'], [1, '']].map(([v, w]) => { const k = Math.floor(n / v) % 10; return k ? (k > 1 || v === 1 ? ' 일이삼사오육칠팔구'[k] : '') + w : ''; }).join('');
+}
+// 무량대수 다음은 육십갑자로 센다: 갑자, 을축 … 계해, 그다음은 이갑자, 이을축 … 삼천갑자
 function unit(i) {
-  let s = '';
-  while (i > 0) { i--; s = String.fromCharCode(97 + i % 26) + s; i = Math.floor(i / 26); }
-  return s && s[0].toUpperCase() + s.slice(1);
+  if (i < BIG.length) return BIG[i];
+  i -= BIG.length;
+  return (i >= 60 ? hangul(Math.floor(i / 60) + 1) : '') + '갑을병정무기경신임계'[i % 10] + '자축인묘진사오미신유술해'[i % 12];
 }
 
-// 가진 것보다 많아 보이지 않게 늘 내림으로 보여 준다
-function fmt(a, small) {
-  if (a[1] < 3) {
-    const n = B.num(a);
-    return String(small && n < 100 ? Math.floor(n * 10 + 1e-6) / 10 : Math.floor(n + 1e-6));
+// 돈 a(푼)를 [숫자, 단위, 숫자, 단위]로 나눈다. 가진 것보다 많아 보이지 않게 늘 내림
+function split(a, small) {
+  if (a[1] < 2) { const n = B.num(a); return ['', '', String(small ? Math.floor(n * 10 + 1e-6) / 10 : Math.floor(n + 1e-6)), '푼']; }
+  if (a[1] < 6) {
+    const n = Math.floor(B.num(a) + 1e-6), y = Math.floor(n / 100);
+    return y < 100 ? [String(y), '냥', String(n % 100), '푼'] : ['', '', String(y), '냥'];
   }
-  const r = a[1] % 3, d = 2 - r;
-  // 단위 O가 숫자 0으로 보이지 않게 사이를 조금 띄운다
-  return (Math.floor(a[0] * 10 ** r * 10 ** d + 5e-11) / 10 ** d).toFixed(d) + '\u202f' + unit(Math.floor(a[1] / 3));
+  const k = a[1] - 2, r = k % 4, d = Math.max(0, 2 - r);
+  return [(Math.floor(a[0] * 10 ** r * 10 ** d + 5e-11) / 10 ** d).toFixed(d), unit(Math.floor(k / 4)), '', '냥'];
+}
+// 한 줄로: 57푼, 12냥 34푼, 1.23만 냥. 소수 끝의 0은 떼고, 이름이 긴 항하사부터는 whole일 때만 냥을 붙인다
+function coin(a, small, whole) {
+  const [n, u, m, v] = split(a, small), gap = '\u202f';
+  if (u === '냥') return n + u + (m === '0' ? '' : gap + m + v);
+  if (!u) return m + v;
+  const k = n.includes('.') ? n.replace(/\.?0+$/, '') : n;
+  return u.length > 1 ? k + gap + u + (whole ? ' ' + v : '') : k + u + gap + v;
 }
 
 const GEN = [
@@ -119,8 +134,8 @@ const T = {
   rain: 1.5,                                // 비 올 때 터치로 버는 돈의 배수
   hearts: 5, fever: 15,                     // 피버: 모아야 하는 하트, 이어지는 초
   feverMul: 5, feverCost: 300, feverUp: 6,  // 피버 수입: 1초에 버는 돈의 몇 배, 첫 값, 값이 느는 배수
-  skill: i => [2, 4 + 5 * i],               // 스킬 값: 20A, 그다음은 10^5배씩
-  wear: 1.5, wearCost: i => [5, 5 + 5 * i], // 옷: 버는 돈 배수, 값은 500A, 그다음은 10^5배씩
+  skill: i => [2, 4 + 5 * i],               // 스킬 값: 200냥, 그다음은 10^5배씩
+  wear: 1.5, wearCost: i => [5, 5 + 5 * i], // 옷: 버는 돈 배수, 값은 5000냥, 그다음은 10^5배씩
   seat: [0, 2, 6],                          // 방석, 보료, 용상이 생기는 동네 (이사까지 100분의 1 남았을 때)
   away: 8 * 3600                            // 꺼 둔 동안 쌓이는 최대 시간(초)
 };
@@ -509,14 +524,18 @@ const Land = {
   back(k, now) {
     const L = look(k, now), img = Land.img, p = L.p, w = L.w, space = p === 'space', n = spot(k);
     let o = img(Land.sky(k, now));
+    if (L.stars) o += dot('stars', [-200, 250, 400, 250], 'stars high');
     if (!space) {
       if (L.stars) o += img('stars', 0, 0, 800, 500, 'stars');
       if (w === 'clear' || w === 'cloud') { const [x, y] = L.at; o += img(p === 'night' ? 'moon' : 'sun_' + p, x - 200, y - 200, 400, 400, p === 'day' || p === 'night' ? 'orb' : '', w === 'cloud' ? 'opacity:.4' : ''); }
       // 가운데는 돈 글자 자리라 구름을 두지 않는다
       const t = w === 'clear' ? p : p === 'day' || p === 'dawn' ? 'dull' : 'dark';
       if (t !== 'night') CLOUD[w === 'clear' ? 'clear' : 'dull'].forEach((c, i) => { o += dot(`cloud_${t}${i}`, c, i % 2 ? 'drift slow' : 'drift'); });
+      if (t !== 'night') CLOUD[w === 'clear' ? 'clear' : 'dull'].slice(0, 2).forEach(([, , cw, ch], i) => { o += dot(`cloud_${t}${i}`, [i ? 108 - cw : -108, 0, cw, ch], (i ? 'drift ' : 'drift slow ') + (w === 'clear' ? 'high' : 'high big'), `bottom:calc(var(--dot)*${i ? `(var(--h2) - ${ch})` : 'var(--h1)'})`); });
     }
-    o += img(space ? 'land_' + n : `${w === 'snow' ? 'snow' : 'land'}_${n}_${p}`, 0, 0, 800, 500, 'land');
+    // 땅은 아래로 뒤집어 한 장 더 이어 붙인다. 화면이 길 때 보인다
+    const g = space ? 'land_' + n : `${w === 'snow' ? 'snow' : 'land'}_${n}_${p}`;
+    o += img(g, 0, 0, 800, 500, 'land') + img(g, 0, 500, 800, 500, 'land under');
     if (L.kind === 'ferry') o += img('ferry_' + p, 0, 240, 126, 116, 'ferry') + img('dock_' + p, 30, 236, 770, 176, 'land');
     if (L.kind === 'sea') o += img('boat_' + p, 112, 302, 62, 68, 'sail') + img('wave_' + p, -60, 374, 920, 42, 'wave') + img('front_' + p, 160, 256, 640, 164, 'land');
     if (L.kind === 'peaks') o += img('mist_' + p, -120, 240, 1040, 86, 'drift slow');
@@ -862,13 +881,13 @@ const Song = {
   const $ = id => document.getElementById(id);
   const KEY = 'jupsyo:v1';
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  const scene = $('scene'), cat = $('cat'), fx = $('fx'), box = $('box');
+  const app = $('app'), scene = $('scene'), cat = $('cat'), fx = $('fx'), box = $('box');
   const put = (el, t) => { if (el.textContent !== t) el.textContent = t; };
   const pick = a => a[Math.random() * a.length | 0];
   let many = 1, tab = 'gen', shown = '', rows = [], idle = 0, slow = 0, saved = 0, seen = 0;
 
   // ── 도트 칸 ── 도트 하나가 기기 화소 몇 칸인지 정한다. 딱 떨어져야 도트가 또렷하다
-  const root = document.documentElement, FONT = { have: 12, unit: 12, title: 12, place: 10, say: 10, name: 10, cost: 10, tab: 10, text: 15 };
+  const root = document.documentElement, FONT = { have: 12, unit: 12, title: 12, place: 10, say: 10, name: 10, cost: 10, tab: 10, text: 15, long: 10 };
   function type() {
     // 글꼴이 그려진 크기의 배수에 가까우면 거기에 맞춘다
     const css = getComputedStyle(root), z = devicePixelRatio || 1;
@@ -882,15 +901,20 @@ const Song = {
     const z = devicePixelRatio || 1, r = scene.getBoundingClientRect(), W = r.width, H = r.height;
     if (!W || !H) return;
     const room = (H - $('speed').getBoundingClientRect().bottom + r.top) * z, full = Math.max(W / 400, H / 250) * z;   // 한푼이 머리 위로 글자 자리를 비운다
-    const low = W * z / 400, high = Math.min(room / 158, W * z / 230);   // 그림 폭이 모자라지 않게, 한푼이와 물건이 안 잘리게
+    const low = W * z / 400, high = Math.min(room / 158, W * z / (app.classList.contains('wide') ? 216 : 230));   // 그림 폭이 모자라지 않게, 한푼이와 물건이 안 잘리게
     let d = Math.max(Math.min(Math.round(full), Math.floor(high)), Math.ceil(low - .01), 1);
-    if (d > Math.max(high, 1) || d < full * .78) d = Math.max(low, Math.min(full, high));   // 딱 떨어지는 크기가 없으면 소수로
-    const px = d / z, ox = Math.round((r.left + W / 2) * z) / z - r.left, oy = r.bottom - Math.round(r.bottom * z) / z, left = Math.ceil(ox / px), cv = $('fall');
-    for (const [k, v] of [['--dot', px], ['--ox', ox], ['--oy', oy]]) scene.style.setProperty(k, v + 'px');
+    if (d > Math.max(high, 1) || d < Math.min(full, high) * .78) d = Math.max(low, Math.min(full, high));   // 딱 떨어지는 크기가 없으면 소수로
+    const px = d / z, ox = Math.round((r.left + W / 2) * z) / z - r.left, base = r.bottom - Math.round(r.bottom * z) / z, left = Math.ceil(ox / px), cv = $('fall');
+    // 위아래로 길면 땅을 넓혀 한푼이를 조금 올리고, 그래도 남는 하늘에는 구름이나 별을 띄운다
+    const tall = H / px, lift = Math.max(0, Math.min(26, Math.floor((tall - 290) * .16))), free = Math.floor(tall - lift - 250 - (H - room / z) / px);
+    for (const [k, v] of [['--dot', px], ['--ox', ox], ['--base', base], ['--oy', base + lift * px], ['--head', H - room / z]]) scene.style.setProperty(k, v + 'px');
+    scene.classList.toggle('tall', free >= 50); scene.classList.toggle('taller', free >= 100);
+    scene.style.setProperty('--h1', 250 + Math.round(free * .1)); scene.style.setProperty('--h2', 244 + free);
     const cols = left + Math.ceil((W - ox) / px), lines = Math.ceil(H / px) + 1;
     if (cv.width !== cols || cv.height !== lines) { cv.width = cols; cv.height = lines; }
     cv.style.left = ox - left * px + 'px'; cv.style.width = cols * px + 'px'; cv.style.height = lines * px + 'px';
-    scene.style.setProperty('--far', Math.max(0, Math.round((W / px / 2 - 120) * .55)));   // 넓게 보일 때는 해와 달을 글자에서 떼어 놓는다
+    const half = W / px / 2;   // 넓게 보일 때는 해와 달을 글자에서 떼어 놓고, 좁고 길면 잘리지 않게 안으로 들인다
+    scene.style.setProperty('--far', free >= 50 ? Math.min(0, Math.round(half - 126)) : Math.max(0, Math.round((half - 120) * .55)));
     const wide = Math.max(1, Math.min(1.45, (W / px / 2 - 22) / 93));
     if (Math.abs(wide - Art.wide) > .01) { Art.wide = wide; if (G.S) { pile = null; props(); } }
   }
@@ -979,7 +1003,7 @@ const Song = {
     feel(G.heat > .45 ? 'joy' : 'smile', 420);
     if (woke) say('깼어요! 다시 줍쇼');
     if (!calm) cat.animate([[2, 0], [-4, .3], [-2, .6], [0, .85], [0, 1]].map(([y, offset]) => ({ transform: `translateY(calc(var(--dot)*${y}))`, offset, easing: 'step-end' })), 190);
-    fly('+' + fmt(got), x + Math.random() * 56 - 28, y); coins(x, y, G.heat > .6 ? 2 : 1);
+    fly('+' + coin(got), x + Math.random() * 56 - 28, y); coins(x, y, G.heat > .6 ? 2 : 1);
     head();
   }
   const hit = $('hit');
@@ -1024,14 +1048,14 @@ const Song = {
   function heat() {
     const on = G.S.f > 0;
     if (on === hot) return;
-    hot = on; scene.classList.toggle('fever', on); put($('heat').lastElementChild, on ? '피버타임' : '신남');
+    hot = on; scene.classList.toggle('fever', on);
     Song.hot = on;
     if (on) { Song.play('fever'); rain = rate = 0; setTimeout(() => { if (hot) say('마구 누르세요!', 2600); }, calm ? 0 : 1500); } else say('후, 또 하트를 모아요');
     all();
   }
   function shower(dt) {
     idle = 0;
-    if ((rate += dt) > .6) { fly('+' + fmt(G.made(rate, rate)), scene.clientWidth * (.2 + Math.random() * .6), scene.clientHeight * (.45 + Math.random() * .2)); rate = 0; }
+    if ((rate += dt) > .6) { fly('+' + coin(G.made(rate, rate)), scene.clientWidth * (.2 + Math.random() * .6), scene.clientHeight * (.45 + Math.random() * .2)); rate = 0; }
     if (calm || (rain += dt) < .09 || fx.childElementCount > 28) return;
     rain = 0;
     const e = document.createElement('i'), H = scene.clientHeight;
@@ -1088,7 +1112,7 @@ const Song = {
   }
   function gift(line, sec, x, y) {
     const a = G.gift(sec); G.earn(a); idle = 0; Song.play('coin');
-    fly('+' + fmt(a), x, y, true); coins(x, y, 14); say(line, 3000); head(); list();
+    fly('+' + coin(a), x, y, true); coins(x, y, 14); say(line, 3000); head(); list();
   }
   $('ring').onclick = () => { $('ring').hidden = true; clearTimeout(event.t); feel('joy', 1800); gift(pick(SPAM), 60, scene.clientWidth / 2, scene.clientHeight * .5); hit.focus({ preventScroll: true }); };
   $('car').onclick = () => {
@@ -1096,6 +1120,15 @@ const Song = {
     carA?.cancel(); $('car').hidden = true; feel('joy', 1800);
     gift(pick(RICH), 90, r.left - s.left + r.width / 2, r.top - s.top + 20); hit.focus({ preventScroll: true });
   };
+
+  // 처음 100푼을 모으면 냥을 알려 준다
+  let most = 9, teach = false;
+  function first() {
+    const e = G.S.best[1];
+    if (most < 2 && e >= 2) teach = true;
+    most = e;
+    if (teach && !$('say').classList.contains('on')) { teach = false; say('100푼이 모여 1냥이 됐어요!', 3000); }
+  }
 
   // ── 이사 ──
   // 남은 시간은 올림, 지난 시간은 내림
@@ -1165,7 +1198,7 @@ const Song = {
     const part = G.S.run[0] ? Math.min(1, 10 ** (B.log(G.S.run) - B.log(G.need()))) : 0;
     b.firstElementChild.style.transform = `scaleX(${part.toFixed(4)})`;
     const left = G.cps[0] ? 10 ** (B.log(B.sub(G.need(), G.S.run)) - B.log(G.cps)) : Infinity;
-    put(b.lastElementChild, `${to}까지 ${fmt(B.sub(G.need(), G.S.run))}푼` + (left < 86400 ? `, 가만히 두면 ${time(left)}` : ''));
+    put(b.lastElementChild, `${to}까지 ${coin(B.sub(G.need(), G.S.run), false, true)}` + (left < 86400 ? `, 가만히 두면 ${time(left)}` : ''));
   }
   // 받침이 없거나 ㄹ이면 '로', 아니면 '으로'
   const ro = c => { const n = (c.charCodeAt(0) - 44032) % 28; return n === 0 || n === 8 ? '로' : '으로'; };
@@ -1191,15 +1224,15 @@ const Song = {
       pic: n => Art.icon(n - 1),
       row(n) {
         const i = n - 1, shut = i > top() + 1, k = count(i), c = G.cost(i, k), lv = G.level(i);
-        return [!shut && rich(c), shut, i < 0 ? '불쌍한 눈빛' : G.name(i), lv && `Lv ${lv}`,
-          i < 0 ? `터치 한 번에 ${fmt(G.shown(G.tapBase), true)}푼` : lv ? `1초에 ${fmt(G.rate(i, lv), true)}푼` : G.desc(i),
-          fmt(c) + '푼', `${k > 1 ? k + '개' : i < 0 ? '터치' : '초당'} +${fmt(i < 0 ? G.shown(G.gain(i, k)) : G.gain(i, k), true)}`,
+        return [!shut && rich(c), shut, i < 0 ? '불쌍한 눈빛' : G.name(i), lv && `${lv}단`,
+          i < 0 ? `누르면 ${coin(G.shown(G.tapBase), true)}` : lv ? `1초에 ${coin(G.rate(i, lv), true)}` : G.desc(i),
+          coin(c), `${k > 1 ? k + '개' : i < 0 ? '터치' : '초당'} +${coin(i < 0 ? G.shown(G.gain(i, k)) : G.gain(i, k), true)}`,
           i < 0 ? 0 : (lv - G.prev(lv)) / (G.next(lv) - G.prev(lv))];
       },
       go(n) {
         const i = n - 1, was = G.steps(G.level(i));
         if (i > top() + 1 || !G.buy(i, count(i))) return;
-        if (i >= 0 && G.steps(G.level(i)) > was) { say(`${G.name(i)} ${G.prev(G.level(i))}레벨, 두 배!`); feel('joy', 1200); }
+        if (i >= 0 && G.steps(G.level(i)) > was) { say(`${G.name(i)} ${G.prev(G.level(i))}단, 두 배!`); feel('joy', 1200); }
       }
     },
     skill: {
@@ -1207,10 +1240,10 @@ const Song = {
       pic: n => Art.skill(n),
       row(n) {
         const l = G.S.fl, i = n - 1;
-        if (!n) return [rich(G.feverPrice()), false, '피버 수입', `Lv ${l}`, `1초에 ${fmt(G.feverRate(), true)}푼 더`, fmt(G.feverPrice()) + '푼', `초당 +${fmt(B.sub(G.feverAt(l + 1), G.feverAt(l)), true)}`, 0];
+        if (!n) return [rich(G.feverPrice()), false, '피버 수입', `${l}단`, `1초에 ${coin(G.feverRate(), true)} 더`, coin(G.feverPrice()), `초당 +${coin(B.sub(G.feverAt(l + 1), G.feverAt(l)), true)}`, 0];
         const [name, does, cd] = SKILL[i], left = G.S.cd[i];
         if (i < G.S.sk) return [G.ready1(i), false, name, '', does, left > 0 ? clock(left) : '쓰기', left > 0 ? '뒤에 또' : G.ready1(i) ? '지금 돼요' : '아직은 아껴요', left > 0 ? 1 - left / cd : 0];
-        return [i === G.S.sk && rich(T.skill(i)), i > G.S.sk, name, '', does, fmt(T.skill(i)) + '푼', '배우기', 0];
+        return [i === G.S.sk && rich(T.skill(i)), i > G.S.sk, name, '', does, coin(T.skill(i)), '배우기', 0];
       },
       go(n) {
         const i = n - 1;
@@ -1231,7 +1264,7 @@ const Song = {
       row(n) {
         const k = kits(), i = n - k.length, own = i < G.S.c, c = T.wearCost(i);
         if (i < 0) { const on = G.on.includes(k[n]); return [true, false, SET[k[n]][0], '', SET[k[n]][1], on ? '벗기' : '입기', on ? '효과 받는 중' : '한 번에', 0]; }
-        return [own || (i === G.S.c && rich(c)), i > G.S.c, WEAR[i][0], '', own ? WEAR[i][1] : `버는 돈 계속 ${T.wear}배`, own ? G.S.w.includes(i) ? '벗기' : '입기' : fmt(c) + '푼', own ? `${T.wear}배 받는 중` : '사기', 0];
+        return [own || (i === G.S.c && rich(c)), i > G.S.c, WEAR[i][0], '', own ? WEAR[i][1] : `버는 돈 계속 ${T.wear}배`, own ? G.S.w.includes(i) ? '벗기' : '입기' : coin(c), own ? `${T.wear}배 받는 중` : '사기', 0];
       },
       go(n) {
         const k = kits(), i = n - k.length, was = G.on, x = scene.clientWidth / 2, H = scene.clientHeight;
@@ -1265,10 +1298,12 @@ const Song = {
   }
   function list() {
     rows.forEach((o, n) => {
-      const [can, shut, name, lv, desc, cost, plus, bar] = LIST[tab].row(n);
+      let [can, shut, name, lv, desc, cost, plus, bar] = LIST[tab].row(n);
+      const long = /\u202f[가-힣]{2}/.test([cost, plus, desc].join());   // 항하사처럼 긴 단위는 자리가 모자라 군말을 뺀다
+      if (long) { plus = plus.replace(/^(초당|터치) /, ''); desc = desc.replace(/ 더$/, ''); }
       o.b.classList.toggle('can', can); o.b.classList.toggle('shut', shut); o.b.setAttribute('aria-disabled', !can);
       put(o.name, shut ? '아직 몰라요' : name); put(o.lv, shut ? '' : lv || ''); put(o.desc, shut ? '앞의 것부터 사요' : desc);
-      put(o.cost, cost); put(o.plus, shut ? '' : plus); o.bar.style.transform = `scaleX(${shut ? 0 : bar})`;
+      put(o.cost, cost); o.b.classList.toggle('long', long); put(o.plus, shut ? '' : plus); o.bar.style.transform = `scaleX(${shut ? 0 : bar})`;
     });
   }
 
@@ -1288,19 +1323,29 @@ const Song = {
   tabs.forEach(b => { b.onclick = () => turn(b.dataset.t); });
   $('many').onclick = () => { many = { 1: 10, 10: 0, 0: 1 }[many]; $('many').textContent = many ? `${many}개씩 사기` : '최대로 사기'; list(); };
 
+  // ── 능력 창 접기 ── 접어 둔 것은 다음에 열 때도 그대로
+  const WIDE = 'jupsyo:wide';
+  function fold(on) {
+    app.classList.toggle('wide', on);
+    $('fold').setAttribute('aria-expanded', !on); $('fold').setAttribute('aria-label', on ? '능력 창 펴기' : '능력 창 접기');
+    fit();
+  }
+  $('fold').onclick = () => { const on = !app.classList.contains('wide'); fold(on); try { localStorage.setItem(WIDE, on ? 1 : ''); } catch {} };
+
   // ── 위쪽 숫자 ──
   let coinsNow = -1;
   function head() {
-    const [n, u] = fmt(G.S.m).split('\u202f');
-    put($('have'), n); put($('unit'), u || '');
+    const [n, u, m, v] = split(G.S.m);
+    put($('have'), n); put($('unit'), u); put($('rest'), m); put($('last'), v);
+    $('money').classList.toggle('long', u.length > 1);
     const c = G.S.m[0] ? Math.min(21, 1 + Math.floor(Math.max(0, B.log(G.S.run)) * 2.6 % 21)) : 0;
     if (c !== coinsNow) { coinsNow = c; $('can').innerHTML = Art.can(c); }
   }
-  function all() { head(); list(); moveBar(); props(); hearts(); put($('speed'), G.S.f > 0 ? `피버타임! 1초에 ${fmt(G.made(1, 1), true)}푼` : G.cps[0] ? `가만히 있어도 1초에 ${fmt(G.cps, true)}푼` : G.S.taps < 15 ? '한푼이를 눌러 보세요' : '돈을 모아 능력을 사 보세요'); }
+  function all() { head(); list(); moveBar(); props(); hearts(); put($('speed'), G.S.f > 0 ? `피버타임! 1초에 ${coin(G.made(1, 1), true)}` : G.cps[0] ? `가만히 있어도 1초에 ${coin(G.cps, true)}` : G.S.taps < 15 ? '한푼이를 눌러 보세요' : '돈을 모아 능력을 사 보세요'); }
 
   $('gear').onclick = async () => {
     const s = G.S; $('music').value = Song.music * 100; $('effect').value = Song.effect * 100;
-    const reset = !await ask('한푼이의 기록', `누른 횟수: ${s.taps.toLocaleString('ko')}번\n가장 많이 가진 돈: ${fmt(s.best)}푼\n이사한 횟수: ${s.k}번${s.fn ? `\n피버타임: ${s.fn.toLocaleString('ko')}번` : ''}\n\nA는 1,000이고 Z 다음은 Aa예요.`, '계속하기', '처음부터 다시', '', true);
+    const reset = !await ask('한푼이의 기록', `누른 횟수: ${s.taps.toLocaleString('ko')}번\n가장 많이 가진 돈: ${coin(s.best, false, true)}\n이사한 횟수: ${s.k}번${s.fn ? `\n피버타임: ${s.fn.toLocaleString('ko')}번` : ''}\n\n100푼이 1냥이에요.`, '계속하기', '처음부터 다시', '', true);
     if (!reset || box.returnValue !== 'no') return;
     if (await ask('정말 처음부터 할까요?', '모은 것이 모두 사라지고 되돌릴 수 없어요.', '모두 지우기', '아니요')) { G.load(null); next = 12; tab = 'gen'; pile = null; dress(); build(); heat(); clothes(); sit(0); all(); tabbar(true); save(); }
   };
@@ -1310,7 +1355,7 @@ const Song = {
   // ── 돌리기 ──
   function back() {
     const r = G.away(Date.now());
-    if (r.s > 60 && r.a[0] && !box.open) { all(); ask('다녀왔어요?', `${time(r.s, Math.floor)} 동안 한푼이가\n${fmt(r.a)}푼을 모았어요.`, '받기'); }
+    if (r.s > 60 && r.a[0] && !box.open) { all(); ask('다녀왔어요?', `${time(r.s, Math.floor)} 동안 한푼이가\n${coin(r.a, false, true)}을 모았어요.`, '받기'); }
   }
   function frame(now) {
     // 번 돈은 저장된 시각 하나로만 잰다. 멈췄다 돌아와도 빠지거나 두 번 세지 않게
@@ -1322,8 +1367,9 @@ const Song = {
     look1(now); head(); Sky.draw($('fall'), petal ? 'petal' : air, dt, calm);
     if (now - seen > 20000) { seen = now; sky(true); news(); }
     $('heat').firstElementChild.style.transform = `scaleX(${(hot ? Math.min(1, G.S.f / T.fever) : G.heat).toFixed(3)})`;
-    $('heat').classList.toggle('on', G.heat > .15);
-    if (now - slow > 200) { slow = now; all(); tabbar(); seat(); }
+    $('heat').classList.toggle('on', G.heat > .01);
+    put($('heat').lastElementChild, hot ? '피버타임' : `터치 ${(1 + 2 * G.heat).toFixed(1)}배`);
+    if (now - slow > 200) { slow = now; all(); tabbar(); seat(); first(); }
     if (now - saved > 5000) { saved = now; save(); }
     requestAnimationFrame(frame);
   }
@@ -1339,7 +1385,7 @@ const Song = {
   }
 
   function start(d) {
-    const old = G.load(read() || d?.s); Sky.load(); Song.load(); $('car').innerHTML = dot('car', [0, 0, ...PIC.car.slice(2)]); fit();
+    const old = G.load(read() || d?.s); Sky.load(); Song.load(); try { if (localStorage.getItem(WIDE)) fold(true); } catch {} $('car').innerHTML = dot('car', [0, 0, ...PIC.car.slice(2)]); fit();
     dress(); build(); sit(G.S.s); clothes(); heat(); back(); all(); tabbar(true);
     // 받은 지 30분이 안 됐으면 그대로 쓴다
     Art.warm(G.S.s);
