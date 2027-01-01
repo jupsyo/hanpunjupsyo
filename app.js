@@ -405,45 +405,57 @@ const Sky = {
     } catch { if (Sky.town === t) Sky.failed = true; }
   },
 
-  // ── 비와 눈 ── 캔버스 한 칸이 도트 하나다. 캔버스 크기는 ui.js의 fit()이 정한다
-  drops: [], mode: '', flash: 0, next: 9,
+  // ── 비와 눈, 종이 꽃가루 ── 캔버스 한 칸이 큰 도트 하나다. 캔버스 크기는 ui.js의 fit()이 정한다
+  drops: [], bits: [], mode: '', flash: 0, next: 9,
+  // 꽃가루를 (x, y)에서 n장 터뜨린다. soft는 위에서 살살 떨어지는 것
+  toss(x, y, n, soft) {
+    for (let i = 0; i < n && Sky.bits.length < 220; i++) { const a = Math.random() * 6.28, v = soft ? 0 : 40 + Math.random() * 210; Sky.bits.push({ x, y, u: Math.cos(a) * v, v: Math.sin(a) * v - (soft ? 0 : 60), a: Math.random() * 6, s: .7 + Math.random() * .6, c: ['#e23d32', '#ffd24a', '#3a57b8', '#ffffff', '#3fa35a', '#f5527f'][Math.random() * 6 | 0] }); }
+  },
   draw(cv, w, dt, still) {
     const g = cv.getContext('2d'), W = cv.width, H = cv.height, kind = w === 'storm' ? 'rain' : w, key = [kind, W, H].join();
     if (Sky.mode !== key) {
       Sky.mode = key;
-      const n = kind === 'rain' ? Math.min(150, W * H / 540) : kind === 'snow' ? Math.min(110, W * H / 800) : kind === 'petal' ? Math.min(34, W * H / 2350) : 0;
+      const n = kind === 'rain' ? Math.min(150, W * H / 135) : kind === 'snow' ? Math.min(110, W * H / 200) : kind === 'petal' ? Math.min(34, W * H / 588) : 0;
       Sky.drops = Array.from({ length: n | 0 }, () => ({ x: Math.random() * W, y: Math.random() * H, s: .6 + Math.random() * .8, a: Math.random() * 6 }));
       g.clearRect(0, 0, W, H);
     } else if (still) return;
-    if (!Sky.drops.length) return;
-    g.clearRect(0, 0, W, H);
+    if (!Sky.drops.length && !Sky.bits.length) { if (Sky.messy) { Sky.messy = false; g.clearRect(0, 0, W, H); } return; }
+    Sky.messy = true; g.clearRect(0, 0, W, H);
     dt = Math.min(dt, .1);
     const box = (x, y, w, h) => g.fillRect(Math.round(x), Math.round(y), w, h);
     if (kind === 'rain') {
       g.fillStyle = '#e6f4ff';
       for (const p of Sky.drops) {
-        p.y += 440 * p.s * dt; p.x -= 70 * p.s * dt;
-        if (p.y > H) { p.y = -12; p.x = Math.random() * (W + 48); }
-        const l = Math.round(4 * p.s);
+        p.y += 220 * p.s * dt; p.x -= 35 * p.s * dt;
+        if (p.y > H) { p.y = -6; p.x = Math.random() * (W + 24); }
+        const l = Math.round(2 * p.s);
         g.globalAlpha = p.s > 1 ? .7 : .45; box(p.x, p.y, 1, l); box(p.x - 1, p.y + l, 1, l);
       }
     } else if (kind === 'petal') {
       for (const [i, p] of Sky.drops.entries()) {
-        p.y += 18 * p.s * dt; p.a += dt * (.8 + p.s * .5); p.x += (Math.sin(p.a) * 13 + 8) * dt;
-        if (p.y > H + 4 || p.x > W + 5) { p.y = Math.random() < .6 ? -4 : Math.random() * H * .5; p.x = Math.random() * W - 12; }
+        p.y += 9 * p.s * dt; p.a += dt * (.8 + p.s * .5); p.x += (Math.sin(p.a) * 7 + 4) * dt;
+        if (p.y > H + 2 || p.x > W + 3) { p.y = Math.random() < .6 ? -2 : Math.random() * H * .5; p.x = Math.random() * W - 6; }
         // 팔랑거리며 가로로 누웠다 섰다 한다
         const turn = (p.a * 1.3 | 0) % 3;
         g.fillStyle = i % 3 ? '#ffb3ca' : '#fff0f4';
-        if (turn === 0) { box(p.x, p.y, 3, 1); box(p.x + 1, p.y - 1, 2, 1); } else if (turn === 1) { box(p.x, p.y, 2, 2); } else { box(p.x, p.y, 1, 3); box(p.x + 1, p.y, 1, 2); }
+        if (turn === 0) box(p.x, p.y, 2, 1); else if (turn === 1) { box(p.x, p.y, 1, 1); box(p.x + 1, p.y - 1, 1, 1); } else box(p.x, p.y, 1, 2);
       }
-    } else {
+    } else if (kind === 'snow') {
       g.fillStyle = '#fff'; g.globalAlpha = .95;
       for (const p of Sky.drops) {
-        p.y += 27 * p.s * dt; p.a += dt; p.x += Math.sin(p.a) * 8 * dt;
-        if (p.y > H + 3) { p.y = -3; p.x = Math.random() * W; }
-        if (p.s > 1.15) { box(p.x - 1, p.y, 3, 1); box(p.x, p.y - 1, 1, 3); } else box(p.x, p.y, p.s > .85 ? 2 : 1, p.s > .85 ? 2 : 1);
+        p.y += 14 * p.s * dt; p.a += dt; p.x += Math.sin(p.a) * 4 * dt;
+        if (p.y > H + 2) { p.y = -2; p.x = Math.random() * W; }
+        box(p.x, p.y, p.s > 1.1 ? 2 : 1, p.s > 1.1 ? 2 : 1);
       }
     }
+    // 꽃가루: 튀어 나갔다가 팔랑팔랑 떨어진다
+    g.globalAlpha = 1;
+    for (const p of Sky.bits) {
+      const k = Math.exp(-3.2 * dt); p.u *= k; p.v = p.v * k + 62 * p.s * dt; p.a += dt * (3 + p.s * 2);
+      p.x += (p.u + Math.sin(p.a * .8) * 7) * dt; p.y += p.v * dt;
+      const turn = (p.a | 0) % 3; g.fillStyle = p.c; box(p.x, p.y, turn === 0 ? 2 : 1, turn === 1 ? 2 : 1);
+    }
+    if (Sky.bits.length) Sky.bits = Sky.bits.filter(p => p.y < H + 2);
     // 번개는 9~20초에 한 번만 옅게
     if (w === 'storm' && !still) {
       if ((Sky.next -= dt) < 0) { Sky.next = 9 + Math.random() * 11; Sky.flash = .3; }
@@ -454,12 +466,12 @@ const Sky = {
 };
 
 // ───── pic ─────
-// 그림마다 [왼쪽, 바닥에서의 높이, 가로, 세로]. 모두 도트 수다. '게임 그림도구/pack.py'가 만든다
-const PIC = {"seat0":[-80,-3,158,28],"seat1":[-86,-3,170,31],"seat2":[-93,-3,183,120],"seat3":[-84,-3,166,130],"prop1":[-18,-1,36,31],"prop4":[-17,-24,43,63],"prop7":[-17,-1,34,62],"propdoor":[-10,-1,20,26],"umbrella":[4,-129,122,126],"bub":[0,-29,29,28],"lap0":[-46,0,89,20],"lap1":[-46,0,89,20],"lap2":[-46,0,89,20],"lap3":[-46,0,89,20],"prop2":[-15,-1,29,16],"prop5":[-29,-1,64,43],"prop8":[-17,-33,34,84],"can":[-21,-2,42,25],"car":[1,-44,113,40],"cap0":[-47,16,91,7],"cap1":[-47,16,91,7],"cap2":[-47,16,91,7],"cap3":[-47,16,91,7],"prop3":[-12,-1,24,21],"prop6":[-23,-1,47,37],"prop9":[-11,-1,23,23],"coin":[-5,-4,10,8],"crown":[-8,-1,15,10]};
-const CLOUD = {"clear":[[-166,128,64,35],[116,129,58,32]],"dull":[[-185,173,120,66],[60,157,130,71],[-89,134,73,40],[31,134,58,32]]};
+// 그림마다 [왼쪽, 바닥에서의 높이, 가로, 세로]. 400x250 칸으로 센 수이고, 큰 도트 하나가 두 칸이다. '게임 그림도구/pack.py'가 만든다
+const PIC = {"seat0":[-80,-4,158,30],"lap0":[-48,-2,98,26],"cap0":[-48,18,98,8],"seat1":[-84,-4,168,32],"lap1":[-48,-2,98,26],"cap1":[-48,18,98,8],"seat2":[-94,0,186,118],"lap2":[-48,-2,98,26],"cap2":[-48,18,98,8],"seat3":[-84,-6,168,134],"lap3":[-48,-2,98,26],"cap3":[-48,18,98,8],"umbrella":[2,-100,96,98],"prop1":[-18,-2,36,28],"prop2":[-16,-2,32,18],"prop3":[-12,-2,24,22],"prop4":[-22,-24,44,66],"prop5":[-32,-2,64,40],"prop6":[-22,-2,44,34],"prop7":[-16,-2,32,50],"prop8":[-20,-34,40,84],"prop9":[-12,-2,24,28],"propdoor":[-12,0,24,28],"can":[-20,-2,40,22],"coin":[-4,-4,10,8],"coin1":[0,0,12,12],"crown":[-8,-2,16,10],"car":[0,-44,112,42],"bub":[0,0,40,40],"spark":[0,0,10,10],"bang":[0,0,192,168],"gourd":[0,0,888,104],"flags":[-200,0,400,52],"jackpot":[0,0,26,62],"bags":[0,0,36,12]};
+const CLOUD = {"clear":[[-166,126,64,36],[116,128,58,32]],"dull":[[-184,172,120,66],[60,156,130,72],[-88,134,72,40],[32,134,58,32]]};
 // 하늘 그림 맨 윗줄의 색. 화면이 그림보다 높으면 이 색으로 잇는다
 const SKYTOP = {"sky_7":"#0b1030","sky_8":"#f2a477","sky_9":"#2b1650","sky_dawn":"#cfc3de","sky_day":"#8ecbcd","sky_dusk":"#43285c","sky_night":"#10173a","skyd_dawn":"#c7c0cf","skyd_day":"#aec5cc","skyd_dusk":"#433854","skyd_night":"#252c44"};
-// cat.webp에 담긴 칸의 순서. 한 줄에 여섯 칸, 한 칸은 126도트
+// cat.webp에 담긴 칸의 순서. 한 줄에 여섯 칸, 한 칸은 큰 도트 63개
 const CELL = ["tail0","tail1","tail2","body","head","ribbon","face0","face1","face2","face3","face4","face5","head0","neck1","glass2","neck3","head4","body5","back6","head6","head7","body8","body9","nap","naphead","naphat0","bed1","naphat2","bed3","naphat4","bed5","naphat6","naphat7","bed8","bed9"];
 
 // ───── land ─────
@@ -479,9 +491,9 @@ const LAND = [
 ];
 // 시간의 색: 하늘 네 단계, 해나 달, 번지는 빛, 그림에 섞는 색과 정도, 해의 자리(가로, 세로, 크기), 흐릴 때 섞는 색, 글자, 먹선
 const HOUR = {
-  dawn: { sky: ['#cfc3de', '#efcfd0', '#fae0bf', '#fbf0da'], sun: '#f08a6c', glow: '#ffe2c0', tint: '#9a84b4', t: .17, at: [214, 262, 38], grey: '#c5bfcb', ink: '#2c1622', line: '#3f2c38' },
+  dawn: { sky: ['#cfc3de', '#efcfd0', '#fae0bf', '#fbf0da'], sun: '#f08a6c', glow: '#ffe2c0', tint: '#9a84b4', t: .17, at: [212, 260, 38], grey: '#c5bfcb', ink: '#2c1622', line: '#3f2c38' },
   day: { sky: ['#8ecbcd', '#bfe0d6', '#e9ead2', '#f8f0dc'], sun: '#e2452f', glow: '#ffe3bd', tint: '#ffffff', t: 0, at: [600, 112, 38], grey: '#b6c4cc', ink: '#2c1622', line: '#3a2a2a' },
-  dusk: { sky: ['#43285c', '#8b3d62', '#dd6a50', '#f6b76e'], sun: '#ff6a3f', glow: '#ffc27a', tint: '#5a2450', t: .34, at: [596, 262, 44], grey: '#4e4660', ink: '#fff3dc', line: '#2c1428' },
+  dusk: { sky: ['#43285c', '#8b3d62', '#dd6a50', '#f6b76e'], sun: '#ff6a3f', glow: '#ffc27a', tint: '#5a2450', t: .34, at: [596, 260, 44], grey: '#4e4660', ink: '#fff3dc', line: '#2c1428' },
   night: { sky: ['#10173a', '#19244f', '#27366a', '#3d4d85'], sun: '#fff1c4', glow: '#c9d2ff', tint: '#111a46', t: .48, at: [604, 128, 36], grey: '#2a3146', ink: '#fff3dc', line: '#0a0e26' }
 };
 // 여기에는 날씨도 낮밤도 없다
@@ -513,7 +525,7 @@ function look(k, now) {
 }
 
 const Land = {
-  // 800×500 밑그림의 자리를 400×250 도트로 바꿔 놓는다
+  // 800×500 밑그림의 자리를 400×250 칸으로 바꿔 놓는다. 큰 도트 하나가 두 칸이라 밑그림 자리는 모두 4의 배수다
   img: (n, x = 0, y = 0, w = 800, h = 500, cls = '', more = '') => dot(n, [x / 2 - 200, 250 - (y + h) / 2, w / 2, h / 2], cls, more),
 
   // 동네 k의 하늘 그림 이름
@@ -536,28 +548,28 @@ const Land = {
     // 땅은 아래로 뒤집어 한 장 더 이어 붙인다. 화면이 길 때 보인다
     const g = space ? 'land_' + n : `${w === 'snow' ? 'snow' : 'land'}_${n}_${p}`;
     o += img(g, 0, 0, 800, 500, 'land') + img(g, 0, 500, 800, 500, 'land under');
-    if (L.kind === 'ferry') o += img('ferry_' + p, 0, 240, 126, 116, 'ferry') + img('dock_' + p, 30, 236, 770, 176, 'land');
-    if (L.kind === 'sea') o += img('boat_' + p, 112, 302, 62, 68, 'sail') + img('wave_' + p, -60, 374, 920, 42, 'wave') + img('front_' + p, 160, 256, 640, 164, 'land');
-    if (L.kind === 'peaks') o += img('mist_' + p, -120, 240, 1040, 86, 'drift slow');
+    if (L.kind === 'ferry') o += img('ferry_' + p, 0, 240, 128, 116, 'ferry') + img('dock_' + p, 28, 236, 772, 176, 'land');
+    if (L.kind === 'sea') o += img('boat_' + p, 112, 300, 64, 72, 'sail') + img('wave_' + p, -60, 372, 920, 44, 'wave') + img('front_' + p, 160, 256, 640, 164, 'land');
+    if (L.kind === 'peaks') o += img('mist_' + p, -120, 240, 1040, 88, 'drift slow');
     if (L.kind === 'market') o += img('steam', 0, 0, 800, 500, 'steam');
     if (L.kind === 'heaven') o += img('island', 612, 168, 200, 132, 'sail');
-    if (w === 'rain' || w === 'storm') o += img('pool_' + p, 100, 426, 420, 60);
+    if (w === 'rain' || w === 'storm') o += img('pool_' + p, 100, 424, 420, 64);
     return `<div class="world ${w}">${o}</div>`;
   }
 };
 
 // ───── art ─────
 // 한푼이와 옷, 자리, 물건, 아이콘. 그림은 '게임 그림도구'에서 도트로 찍어 pic 폴더에 담아 두었다.
-// 화면의 모든 도트는 크기가 같다. 도트 하나의 크기(--dot)는 ui.js의 fit()이 정한다.
+// 세상은 400×250 칸이고 그림의 큰 도트 하나는 두 칸이다. 그래서 자리와 크기는 모두 짝수다. 한 칸의 크기(--dot)는 ui.js의 fit()이 정한다.
 
-// 그림 한 장을 [왼쪽, 바닥에서의 높이, 가로, 세로] 도트 자리에 놓는다. 기준은 화면 가운데 바닥
+// 그림 한 장을 [왼쪽, 바닥에서의 높이, 가로, 세로] 칸에 놓는다. 기준은 화면 가운데 바닥
 const dot = (n, [x, y, w, h], cls = '', more = '') => `<img class="d ${cls}" src="${pic(`${n}`)}" alt="" draggable="false" style="--x:${x};--y:${y};--w:${w};--h:${h};${more}">`;
 
-// ── 자리 ── 바닥은 화면 아래에서 FLOOR도트 위. LIFT는 자리마다 한푼이가 앉는 높이
-const FLOOR = 12, LIFT = [7, 14, 25, 28];
+// ── 자리 ── 바닥은 화면 아래에서 FLOOR칸 위. LIFT는 자리마다 한푼이가 앉는 높이
+const FLOOR = 12, LIFT = [8, 14, 26, 28];
 
 // ── 산 능력이 옆에 놓이는 물건 ── 바닥 가운데의 자리
-const SPOT = { 5: [-93, 38], 7: [-68, 43], 4: [95, 61], 6: [98, 35], 8: [76, 68], 1: [-100, 14], 2: [-77, 12], 3: [-56, 11], 9: [104, 12] };
+const SPOT = { 5: [-92, 38], 7: [-62, 44], 4: [98, 60], 6: [98, 34], 8: [72, 68], 1: [-100, 14], 2: [-78, 10], 3: [-58, 8], 9: [104, 12] };
 
 // cat.webp에서 한 칸을 오려 쓴다
 const at = n => { const i = CELL.indexOf(n); return [i % 6, i / 6 | 0]; };
@@ -579,7 +591,7 @@ const Art = {
     let c = '';
     for (let i = 0; i < Math.min(n, 21); i++) {
       const row = i < 6 ? 0 : i < 11 ? 1 : i < 15 ? 2 : i < 18 ? 3 : i < 20 ? 4 : 5, first = [0, 6, 11, 15, 18, 20][row], many = [6, 5, 4, 3, 2, 1][row];
-      c += dot('coin', [Math.round((i - first - (many - 1) / 2) * 6) - 5, 15 + row * 4, 10, 8]);
+      c += dot('coin', [2 * Math.floor((i - first - (many - 1) / 2) * 3 - 2), 14 + row * 4, 10, 8]);
     }
     return c + dot('can', PIC.can);
   },
@@ -587,14 +599,14 @@ const Art = {
   // 한푼이 옆에 쌓이는 물건. 25레벨이면 왕관, 100레벨이면 반짝이가 붙는다. 작은 것들은 한푼이 앞쪽 바닥에 놓인다
   props(g, fresh, front) {
     const one = (n, x, y, lv, i) => {
-      const [l, b, w, h] = PIC[n], X = Math.round(x * Art.wide), top = y + b + h;
-      const crown = lv >= 25 ? dot('crown', [X - 7, top - 2, 15, 10]) : '';
-      const shine = lv >= 100 ? [[l - 3, h * .8], [l + w - 4, h * .5], [l + 1, h * .15]].map(([a, c], k) => dot('spark', [X + a, Math.round(y + b + c), 7, 7], 'shine', `animation-delay:${-k * .6}s`)).join('') : '';
+      const [l, b, w, h] = PIC[n], X = 2 * Math.round(x * Art.wide / 2), top = y + b + h;
+      const crown = lv >= 25 ? dot('crown', [X - 8, top - 2, 16, 10]) : '';
+      const shine = lv >= 100 ? [[l - 4, h * .8], [l + w - 6, h * .5], [l + 2, h * .15]].map(([a, c], k) => dot('spark', [X + a, 2 * Math.round((y + b + c) / 2), 10, 10], 'shine', `animation-delay:${-k * .6}s`)).join('') : '';
       return `<div${fresh?.has(i) ? ' class="new"' : ''}>${dot(n, [X + l, y + b, w, h])}${crown}${shine}</div>`;
     };
     const o = (front ? [1, 2, 3, 9] : [7, 5, 8, 4, 6]).filter(i => g[i]).map(i => one('prop' + i, ...SPOT[i], g[i], i));
     // 용궁은 문으로 열린다. 세 개까지만 보인다
-    if (!front) [[-101, 93], [103, 110], [-87, 115]].forEach(([x, y], n) => { const i = 10 + n; if (g[i]) o.push(one('propdoor', x, y, g[i], i)); });
+    if (!front) [[-100, 94], [104, 128], [-84, 116]].forEach(([x, y], n) => { const i = 10 + n; if (g[i]) o.push(one('propdoor', x, y, g[i], i)); });
     return o.join('');
   },
 
@@ -603,7 +615,7 @@ const Art = {
   skill: i => `<img src="${pic(`skill${i}`)}" alt="">`,
   icon: i => `<img src="${pic(`icon${Math.min(i, 10)}`)}" alt="">`,
   // 곧 쓸 그림을 미리 받아 둔다
-  warm(s) { for (const n of ['coin', 'bub', 'burst', 'car', 'umbrella', 'crown', 'icon2', 'hp1', 'hp0', ...[s, s + 1].filter(x => x < 4).flatMap(x => ['seat' + x, 'lap' + x])]) new Image().src = `${pic(`${n}`)}`; }
+  warm(s) { for (const n of ['coin', 'coin1', 'bub', 'gourd', 'flags', 'jackpot', 'bang', 'bags', 'car', 'umbrella', 'crown', 'icon2', 'hp1', 'hp0', ...[s, s + 1].filter(x => x < 4).flatMap(x => ['seat' + x, 'lap' + x])]) new Image().src = `${pic(`${n}`)}`; }
 };
 
 // ───── song ─────
@@ -886,7 +898,7 @@ const Song = {
   const pick = a => a[Math.random() * a.length | 0];
   let many = 1, tab = 'gen', shown = '', rows = [], idle = 0, slow = 0, saved = 0, seen = 0;
 
-  // ── 도트 칸 ── 도트 하나가 기기 화소 몇 칸인지 정한다. 딱 떨어져야 도트가 또렷하다
+  // ── 도트 칸 ── 세상 한 칸(--dot)이 기기 화소 몇인지 정한다. 그림의 큰 도트는 두 칸이니 반 칸 단위로 떨어지면 또렷하다
   const root = document.documentElement, FONT = { have: 12, unit: 12, title: 12, place: 10, say: 10, name: 10, cost: 10, tab: 10, text: 15, long: 10 };
   function type() {
     // 글꼴이 그려진 크기의 배수에 가까우면 거기에 맞춘다
@@ -896,26 +908,33 @@ const Song = {
       root.style.setProperty('--' + k, (Math.abs(got / want - 1) <= .13 ? got : want) + 'px');
     }
   }
+  const gourd = { x: 0, y: 0, u: 2, left: 0, t: -1, n: 0 };   // 피버타임의 박: 자리와, 나온 뒤 흐른 시간
   function fit() {
     type();
     const z = devicePixelRatio || 1, r = scene.getBoundingClientRect(), W = r.width, H = r.height;
     if (!W || !H) return;
-    const room = (H - $('speed').getBoundingClientRect().bottom + r.top) * z, full = Math.max(W / 400, H / 250) * z;   // 한푼이 머리 위로 글자 자리를 비운다
-    const low = W * z / 400, high = Math.min(room / 158, W * z / (app.classList.contains('wide') ? 216 : 230));   // 그림 폭이 모자라지 않게, 한푼이와 물건이 안 잘리게
-    let d = Math.max(Math.min(Math.round(full), Math.floor(high)), Math.ceil(low - .01), 1);
-    if (d > Math.max(high, 1) || d < Math.min(full, high) * .78) d = Math.max(low, Math.min(full, high));   // 딱 떨어지는 크기가 없으면 소수로
-    const px = d / z, ox = Math.round((r.left + W / 2) * z) / z - r.left, base = r.bottom - Math.round(r.bottom * z) / z, left = Math.ceil(ox / px), cv = $('fall');
+    scene.classList.remove('squat');
+    let room = (H - $('speed').getBoundingClientRect().bottom + r.top) * z; const full = Math.max(W / 400, H / 250) * z;   // 한푼이 머리 위로 글자 자리를 비운다
+    const low = W * z / 400, high = Math.min(room / 164, W * z / (app.classList.contains('wide') ? 216 : 230));   // 그림 폭이 모자라지 않게, 한푼이와 물건이 안 잘리게
+    if (low * 164 > room) { scene.classList.add('squat'); room = (H - 4) * z; }   // 폭을 채우면 한푼이가 글자에 닿는 화면(눕힌 폰)
+    let d = Math.max(Math.min(Math.round(full * 2), Math.floor(high * 2)), Math.ceil(low * 2 - .01), 1) / 2;
+    if (d > Math.max(high, .5) || d < Math.min(full, high) * .78) d = Math.max(low, Math.min(full, high));   // 딱 떨어지는 크기가 없으면 소수로
+    const px = d / z, ox = Math.round((r.left + W / 2) * z) / z - r.left, base = r.bottom - Math.round(r.bottom * z) / z, u = px * 2, left = Math.ceil(ox / u), cv = $('fall');
     // 위아래로 길면 땅을 넓혀 한푼이를 조금 올리고, 그래도 남는 하늘에는 구름이나 별을 띄운다
-    const tall = H / px, lift = Math.max(0, Math.min(26, Math.floor((tall - 290) * .16))), free = Math.floor(tall - lift - 250 - (H - room / z) / px);
+    const tall = H / px, lift = Math.max(0, Math.min(26, 2 * Math.floor((tall - 290) * .08))), free = Math.floor(tall - lift - 250 - (H - room / z) / px);
     for (const [k, v] of [['--dot', px], ['--ox', ox], ['--base', base], ['--oy', base + lift * px], ['--head', H - room / z]]) scene.style.setProperty(k, v + 'px');
     scene.classList.toggle('tall', free >= 50); scene.classList.toggle('taller', free >= 100);
-    scene.style.setProperty('--h1', 250 + Math.round(free * .1)); scene.style.setProperty('--h2', 244 + free);
-    const cols = left + Math.ceil((W - ox) / px), lines = Math.ceil(H / px) + 1;
+    scene.style.setProperty('--h1', 250 + 2 * Math.round(free * .05)); scene.style.setProperty('--h2', 244 + 2 * (free >> 1));
+    const cols = left + Math.ceil((W - ox) / u), lines = Math.ceil(H / u) + 1;
     if (cv.width !== cols || cv.height !== lines) { cv.width = cols; cv.height = lines; }
-    cv.style.left = ox - left * px + 'px'; cv.style.width = cols * px + 'px'; cv.style.height = lines * px + 'px';
+    cv.style.left = ox - left * u + 'px'; cv.style.width = cols * u + 'px'; cv.style.height = lines * u + 'px';
     const half = W / px / 2;   // 넓게 보일 때는 해와 달을 글자에서 떼어 놓고, 좁고 길면 잘리지 않게 안으로 들인다
-    scene.style.setProperty('--far', free >= 50 ? Math.min(0, Math.round(half - 126)) : Math.max(0, Math.round((half - 120) * .55)));
+    scene.style.setProperty('--far', free >= 50 ? Math.min(0, 2 * Math.round(half / 2 - 63)) : Math.max(0, 2 * Math.round((half - 120) * .275)));
     const wide = Math.max(1, Math.min(1.45, (W / px / 2 - 22) / 93));
+    // 박을 매다는 줄: 글자 바로 밑에서 늘어진다. 위가 좁으면(옆으로 넓은 화면) 박을 한푼이 옆으로 비킨다
+    const top = 2 * Math.floor((room / z / px - lift) / 2), x = top < 204 ? -2 * Math.round(Math.max(0, Math.min(78, half - 64)) / 2) * (scene.classList.contains('squat') ? -1 : 1) : 0;
+    gourd.x = x; gourd.y = top - 2 * Math.round(Math.max(8, Math.min(36, top - 228)) / 2 + Math.max(0, top - 300) * .1); gourd.u = u; gourd.left = left;
+    for (const [k, v] of [['--gx', x], ['--gy', gourd.y], ['--rope', gourd.y + 2 * Math.round(72 * (x + 200) / 400 * (200 - x) / 400)]]) scene.style.setProperty(k, v);
     if (Math.abs(wide - Art.wide) > .01) { Art.wide = wide; if (G.S) { pile = null; props(); } }
   }
 
@@ -1050,13 +1069,45 @@ const Song = {
     if (on === hot) return;
     hot = on; scene.classList.toggle('fever', on);
     Song.hot = on;
-    if (on) { Song.play('fever'); rain = rate = 0; setTimeout(() => { if (hot) say('마구 누르세요!', 2600); }, calm ? 0 : 1500); } else say('후, 또 하트를 모아요');
+    if (on) { scene.classList.remove('boom'); rain = rate = 0; gourd.t = 0; gourd.n = 0; setTimeout(() => { if (hot) say('마구 누르세요!', 2600); }, calm ? 0 : 2700); } else { gourd.t = 0; say('후, 또 하트를 모아요'); }
     all();
+  }
+  // 박 터뜨리기: 만국기 줄에 박이 내려오고, 콩주머니 세 개에 금이 가다가 펑 터진다. 끝나면 줄째 올라간다
+  const DROP = [-120, -84, -48, -20, 6, -4, 0], HIT = [420, 700, 980], BOOM = 1060;
+  const shell = (n, x = 0, y = 0) => { $('shell').style.setProperty('--f', n); $('gourd').style.setProperty('--sx', x); $('bak').style.setProperty('--dy', y); };
+  function bag(k) {
+    const e = document.createElement('b'), H = scene.clientHeight, d = gourd.u / 2, side = k % 2 ? 1 : -1, x = scene.clientWidth / 2, y1 = H - (gourd.y - 52) * d - parseFloat(scene.style.getPropertyValue('--oy'));
+    e.style.setProperty('--f', k); fx.append(e);
+    const to = x + (gourd.x + side * 14) * d - 6 * d, from = x + side * 70 * d;
+    e.animate([{ transform: `translate(${from}px,${H * .86}px)` }, { transform: `translate(${to}px,${y1}px)`, offset: .62 }, { transform: `translate(${to + side * 46 * d}px,${y1 + 60 * d}px)` }], { duration: 430, easing: 'steps(12)' }).onfinish = () => e.remove();
+  }
+  function party(dt) {
+    if (gourd.t < 0) return;
+    const was = gourd.t, t = gourd.t += dt * 1000, el = $('bak'), pass = a => was < a && t >= a;
+    if (!hot) {   // 걷어 올리기
+      const y = calm ? 400 : 2 * Math.round(t * t / 900);
+      shell(5, 0, -y);
+      if (y > 300) { el.hidden = true; gourd.t = -1; scene.classList.remove('boom'); }
+      return;
+    }
+    el.hidden = false;
+    if (calm) { if (!gourd.n) { gourd.n = 9; shell(5); scene.classList.add('boom'); Song.play('fever'); } gourd.t = 1; return; }
+    HIT.forEach((h, k) => { if (pass(h - 266)) bag(k); if (pass(h)) Song.play('tap'); });
+    const n = HIT.filter(h => t >= h).length, since = n ? t - HIT[n - 1] : 999;
+    if (t < BOOM) return shell(Math.max(0, n - 1), since < 130 ? (since / 33 | 0) % 2 ? 4 : -4 : 0, DROP[Math.min(6, t / 45 | 0)]);
+    if (gourd.n !== 9) {
+      gourd.n = 9; scene.classList.add('boom'); Song.play('fever');
+      const X = gourd.left + gourd.x / 2, Y = $('fall').height - (gourd.y - 50) / 2 - parseFloat(scene.style.getPropertyValue('--oy')) / gourd.u;
+      Sky.toss(X, Y, 180); coins(scene.clientWidth / 2 + gourd.x * gourd.u / 2, scene.clientHeight - parseFloat(scene.style.getPropertyValue('--oy')) - (gourd.y - 40) * gourd.u / 2, 18);
+    }
+    $('bang').classList.toggle('on', t < BOOM + 150);
+    shell(t < BOOM + 90 ? 3 : t < BOOM + 200 ? 4 : 5);
+    if (Math.random() < dt * 26) Sky.toss(Math.random() * $('fall').width, -3, 1, true);
   }
   function shower(dt) {
     idle = 0;
     if ((rate += dt) > .6) { fly('+' + coin(G.made(rate, rate)), scene.clientWidth * (.2 + Math.random() * .6), scene.clientHeight * (.45 + Math.random() * .2)); rate = 0; }
-    if (calm || (rain += dt) < .09 || fx.childElementCount > 28) return;
+    if (calm || gourd.n !== 9 || (rain += dt) < .09 || fx.childElementCount > 28) return;
     rain = 0;
     const e = document.createElement('i'), H = scene.clientHeight;
     e.style.left = Math.random() * (scene.clientWidth - 20) + 'px'; e.style.top = '-30px'; fx.append(e);
@@ -1083,7 +1134,7 @@ const Song = {
     if (s > G.S.s) {
       G.S.s = s; Song.play('joy'); feel('joy', 3000); idle = 0; say(SEATED[s], 4200); save();
       coins(scene.clientWidth / 2, scene.clientHeight * .7, 16);
-      if (!calm) $('pet').animate([[-44, 0], [-26, .2], [-9, .36], [3, .5], [-5, .64], [-2, .78], [0, .9], [0, 1]].map(([y, offset]) => ({ transform: `translateY(calc(var(--dot)*${y}))`, offset, easing: 'step-end' })), 560);
+      if (!calm) $('pet').animate([[-44, 0], [-26, .2], [-10, .36], [4, .5], [-6, .64], [-2, .78], [0, .9], [0, 1]].map(([y, offset]) => ({ transform: `translateY(calc(var(--dot)*${y}))`, offset, easing: 'step-end' })), 560);
     }
     sit(G.S.s);
   }
@@ -1189,7 +1240,7 @@ const Song = {
   $('airs').onclick = e => { if (e.target.dataset.w === undefined) return; Sky.force = e.target.dataset.w; Sky.save(); towns(); sky(); };
   $('chip').onclick = () => { if (box.open) return; towns(); $('town').showModal(); };
   $('shut').onclick = () => $('town').close();
-  $('umb').innerHTML = dot('umbrella', [-61, -8, ...PIC.umbrella.slice(2)]);
+  $('umb').innerHTML = dot('umbrella', [-62, -8, ...PIC.umbrella.slice(2)]); $('flags').innerHTML = dot('flags', [-200, 0, ...PIC.flags.slice(2)]);
   $('plus').textContent = `터치 ${T.rain}배`;
   function moveBar() {
     const go = G.ready(), b = $('move'), to = G.place(G.S.k + 1);
@@ -1363,7 +1414,7 @@ const Song = {
     if (dt > 5) back();
     else { G.tick(dt); G.S.t = t; idle += dt; if (!box.open && (wait -= dt) < 0) { wait = 35 + Math.random() * 35; event(); }
       if (!box.open && !$('town').open && !hot && (next -= dt) < 0) { next = 25 + Math.random() * 20; bubble(); } }
-    heat(); if (hot) shower(Math.min(dt, .2));
+    heat(); if (hot) shower(Math.min(dt, .2)); party(Math.min(dt, .1));
     look1(now); head(); Sky.draw($('fall'), petal ? 'petal' : air, dt, calm);
     if (now - seen > 20000) { seen = now; sky(true); news(); }
     $('heat').firstElementChild.style.transform = `scaleX(${(hot ? Math.min(1, G.S.f / T.fever) : G.heat).toFixed(3)})`;
